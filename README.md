@@ -2,9 +2,7 @@
 
 Kit evaluasi untuk membandingkan **Gemini API** dan **model open source** pada tugas AI di proyek SelarasMargin (Tech League 2026 GDGoC IPB). Setelah dijalankan di Colab, kit ini menghasilkan tabel perbandingan dan rekomendasi layak atau tidak per model.
 
-[![Buka di Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/USERNAME/selaras-model-eval/blob/main/notebooks/selaras_model_eval.ipynb)
-
-> Ganti `USERNAME` di badge ini dan di sel pertama notebook setelah repo dibuat.
+[![Buka di Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Akirasaskara/selaras-model-eval/blob/main/notebooks/selaras_model_eval.ipynb)
 
 ## Struktur
 
