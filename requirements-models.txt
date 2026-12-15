@@ -1,0 +1,5 @@
+google-genai
+transformers
+accelerate
+bitsandbytes
+requests
