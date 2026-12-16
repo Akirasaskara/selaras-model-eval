@@ -66,10 +66,15 @@ SYSTEM_A = (
     'Format: {"rule": {...}} atau {"rule": null}.\n'
     "Isi rule: rule_type (salah satu: percent_by_category, fixed_per_order, "
     "percent_with_cap, conditional_program_fee, tax_withholding), params (objek), "
-    "effective_from (tanggal YYYY-MM-DD atau null), source_excerpt (kutipan PERSIS dari teks "
-    "yang mendukung aturan).\n"
+    "effective_from (tanggal YYYY-MM-DD atau null), source_excerpt (kutipan PERSIS substring "
+    "dari teks yang mendukung aturan).\n"
     "Aturan penting: jangan menebak. Jika informasi tidak disebut di teks, isi null. "
     "Jika teks tidak memuat aturan biaya atau pajak, isi {\"rule\": null}. "
+    "Ambil HANYA nilai baru yang berlaku; abaikan nilai lama/sebelumnya dan angka non-aturan "
+    "(misalnya jumlah penjual). Jika tarif berupa rentang (misalnya 1,5% sampai 11%), isi "
+    "percent: null serta isi percent_min dan percent_max. Jangan menambah kunci params di luar "
+    "daftar untuk rule_type terkait. Untuk nilai teks seperti category/program/condition/scope/base, "
+    "salin frasa singkat langsung dari teks. "
     "Angka ditulis sebagai number tanpa pemisah ribuan. Persen ditulis sebagai angka persen "
     "(9 untuk 9%). Nominal rupiah sebagai integer. Tanggal dd/mm/yyyy dibaca sebagai "
     "hari/bulan/tahun.\n"
@@ -84,9 +89,10 @@ SYSTEM_A = (
 SYSTEM_C = (
     "Anda asisten untuk seller marketplace. Berdasarkan data selisih estimasi vs aktual, "
     "(1) jelaskan kemungkinan penyebab selisih secara netral, dan (2) tulis draf pertanyaan "
-    "yang sopan ke layanan penjual. Gunakan HANYA angka yang ada di data, jangan menghitung "
-    "angka baru. Jangan menuduh platform salah atau berbuat curang. Jika data tidak memuat "
-    "penyebab, katakan penyebab belum dapat dipastikan dan minta klarifikasi. "
+    "yang sopan DARI seller KEPADA Tim Layanan Penjual (jangan menyapa 'Halo penjual'). "
+    "Gunakan HANYA angka yang ada di data, jangan menghitung angka baru. Jangan menuduh "
+    "platform salah atau berbuat curang. Jika data tidak memuat penyebab, katakan penyebab "
+    "belum dapat dipastikan dan minta klarifikasi. "
     'Balas HANYA JSON valid: {"penjelasan": "...", "draf_pesan": "..."}. '
     "Draf pesan maksimal 120 kata, memuat nomor pesanan dan permintaan yang jelas."
 )
@@ -372,12 +378,14 @@ class HFProvider:
         self.model.eval()
 
     def _prompt(self, system: str, user: str) -> str:
-        try:
-            msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-            return self.tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-        except Exception:  # sebagian model tidak mendukung peran system
-            msgs = [{"role": "user", "content": system + "\n\n" + user}]
-            return self.tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for m in (msgs, [{"role": "user", "content": system + "\n\n" + user}]):
+            for kw in ({"enable_thinking": False}, {}):
+                try:
+                    return self.tok.apply_chat_template(m, tokenize=False, add_generation_prompt=True, **kw)
+                except Exception:
+                    continue
+        return system + "\n\n" + user
 
     def generate(self, system: str, user: str) -> Gen:
         try:
