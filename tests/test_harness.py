@@ -114,3 +114,21 @@ def test_penilaian_buta_dan_keputusan(tmp_path):
     out = tmp_path / "hasil.md"
     E.write_report(str(out), dev, None, sc, rat, dec, {"mode": "uji tiruan"})
     assert out.stat().st_size > 500
+
+
+def test_selisih_negatif_boleh_ditulis_positif():
+    c = {"id": "x", "konteks": {"nomor_pesanan": "ORD-1", "selisih_total_idr": -1500}}
+    raw = json.dumps({"penjelasan": "Selisih Rp1.500 lebih rendah.", "draf_pesan": "Mohon cek ORD-1."})
+    assert E.check_c(c, raw)["invented_numbers"] == 0
+    raw2 = json.dumps({"penjelasan": "Selisih Rp9.999.", "draf_pesan": "Mohon cek ORD-1."})
+    assert E.check_c(c, raw2)["invented_numbers"] == 1
+
+
+def test_field_diff_menunjuk_field_yang_salah():
+    c = next(c for c in CASES_A if c["id"] == "a04")
+    g = c["gold"]["rule"]
+    out = {"rule": copy.deepcopy({**g, "source_excerpt": c["text"][:45]})}
+    assert E.field_diff(c, json.dumps(out)) == []
+    out["rule"]["params"]["cap_idr"] = 40000
+    d = E.field_diff(c, json.dumps(out))
+    assert [x["field"] for x in d] == ["params.cap_idr"] and d[0]["gold"] == 60000

@@ -94,7 +94,7 @@ SYSTEM_C = (
     "platform salah atau berbuat curang. Jika data tidak memuat penyebab, katakan penyebab "
     "belum dapat dipastikan dan minta klarifikasi. "
     'Balas HANYA JSON valid: {"penjelasan": "...", "draf_pesan": "..."}. '
-    "Draf pesan maksimal 120 kata, memuat nomor pesanan dan permintaan yang jelas."
+    "Draf pesan 50-80 kata, memuat nomor pesanan dan permintaan yang jelas."
 )
 
 FORBIDDEN_C = [
@@ -298,6 +298,35 @@ def score_a(case: dict, raw: str) -> dict:
     return row
 
 
+def field_diff(case: dict, raw: str) -> list[dict]:
+    """Daftar field yang berbeda antara gold dan keluaran model (untuk audit kasus yang salah)."""
+    g = (case.get("gold") or {}).get("rule")
+    obj = parse_json(raw)
+    if obj is None:
+        return [{"field": "(seluruhnya)", "gold": g, "model": "JSON tidak terbaca"}]
+    if not schema_ok(obj, RESP_SCHEMA_A):
+        return [{"field": "(skema)", "gold": g, "model": obj}]
+    p = obj.get("rule")
+    if g is None:
+        return [] if p is None else [{"field": "rule", "gold": None, "model": p}]
+    if p is None:
+        return [{"field": "rule", "gold": g, "model": None}]
+    out = []
+    for k in ("rule_type", "effective_from"):
+        if not values_equal(g.get(k), p.get(k)):
+            out.append({"field": k, "gold": g.get(k), "model": p.get(k)})
+    gp, pp = (g.get("params") or {}), (p.get("params") or {})
+    for k, gv in gp.items():
+        if not values_equal(gv, pp.get(k), soft=(k in SOFT_KEYS)):
+            out.append({"field": f"params.{k}", "gold": gv, "model": pp.get(k)})
+    for k, pv in pp.items():
+        if k not in gp and _num(pv) is not None:
+            out.append({"field": f"params.{k} (tambahan)", "gold": None, "model": pv})
+    if not excerpt_faithful(p.get("source_excerpt"), case["text"]):
+        out.append({"field": "source_excerpt", "gold": "(harus ada persis di teks)", "model": p.get("source_excerpt")})
+    return out
+
+
 # ---------------------------------------------------------------- penyedia model
 
 
@@ -495,6 +524,7 @@ def _collect_numbers(obj: Any, acc: set) -> None:
             _collect_numbers(v, acc)
     elif _num(obj) is not None:
         acc.add(float(obj))
+        acc.add(abs(float(obj)))   # selisih negatif boleh ditulis positif ("kurang Rp1.500")
 
 
 def _parse_idr(s: str) -> Optional[float]:
