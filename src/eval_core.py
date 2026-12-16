@@ -376,7 +376,9 @@ class GeminiProvider:
                 return Gen(text=resp.text or "", latency_s=dt, tokens_in=tin, tokens_out=tout)
             except Exception as e:  # batas laju atau gangguan sementara
                 last_err = f"{type(e).__name__}: {e}"
-                time.sleep(2 ** attempt)
+                m = re.search(r"retry in (\d+(?:\.\d+)?)s", last_err, re.I)
+                wait = (float(m.group(1)) + 1.0) if m else (15.0 if "429" in last_err else 2 ** attempt)
+                time.sleep(wait)
         return Gen(error=last_err)
 
     def close(self) -> None:
